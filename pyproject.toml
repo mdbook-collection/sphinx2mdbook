@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sphinx2quarto"
+version = "0.1.0"
+description = "Convert Sphinx reStructuredText documentation projects into Quarto Book projects."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+dependencies = []
+
+[project.scripts]
+sphinx2quarto = "sphinx2quarto.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["python"]
