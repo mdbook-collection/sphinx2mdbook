@@ -17,4 +17,4 @@ PYTHONPATH=sphinx2quarto/python python3 -m sphinx2quarto.cli convert <sphinx-sou
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the full license text.
+This project is licensed under the **Apache License 2.0** (`Apache-2.0`). See [LICENSE](LICENSE) for the full license text.
