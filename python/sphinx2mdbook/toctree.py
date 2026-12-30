@@ -16,6 +16,7 @@ _OPTION_RE = re.compile(r"^\s+:([A-Za-z0-9_-]+):(.*)$")
 class TocEntry:
     docname: str
     path: Path
+    title: str | None = None
     includes: list[Path] = field(default_factory=list)
 
 
@@ -60,8 +61,11 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
             continue
 
         # Handle `Title <docname>` or plain `docname`
-        m_alias = re.match(r"^.+<([^>]+)>$", stripped)
-        docname = m_alias.group(1).strip() if m_alias else stripped
+        m_alias = re.match(r"^(.+?)<([^>]+)>$", stripped)
+        title = m_alias[1].strip() if m_alias else None
+        docname = (m_alias[2].strip() if m_alias else stripped).lstrip("/").removesuffix(suffix)
+        if ".." in Path(docname).parts:
+            raise ValueError(f"Invalid document path: {docname}")
         if docname in seen or docname.lower() == "genindex":
             continue
 
@@ -70,37 +74,41 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
             doc_path = index_rst.parent / docname
         if doc_path.is_file():
             seen.add(docname)
-            includes = extract_includes(doc_path)
-            entries.append(TocEntry(docname=docname, path=doc_path, includes=includes))
+            includes = extract_includes(doc_path, index_rst.parent)
+            entries.append(TocEntry(docname=docname, path=doc_path, title=title, includes=includes))
 
     return entries
 
 
-def extract_includes(rst_file: Path) -> list[Path]:
+def extract_includes(rst_file: Path, source_dir: Path) -> list[Path]:
     """Return ordered `.. include::` paths inside `rst_file`."""
     includes: list[Path] = []
     for line in rst_file.read_text(encoding="utf-8").splitlines():
-        m = _INCLUDE_RE.match(line.strip())
+        m = _INCLUDE_RE.match(line)
         if m:
-            inc_path = (rst_file.parent / m.group(1).strip()).resolve()
-            if inc_path.is_file():
-                includes.append(inc_path)
+            name = m[1].strip()
+            base = source_dir if name.startswith("/") else rst_file.parent
+            inc_path = (base / name.lstrip("/")).resolve()
+            if not inc_path.is_relative_to(source_dir.resolve()) or not inc_path.is_file():
+                raise FileNotFoundError(f"Invalid include: {name}")
+            includes.append(inc_path)
     return includes
 
 
 def collect_labels(entries: list[TocEntry]) -> dict[str, tuple[str, str]]:
     """
     Collect Sphinx `.. _label:` definitions across all chapters and their included files.
-    Returns `{label: (chapter_qmd_rel, anchor_id)}`.
+    Returns `{label: (chapter_md_rel, anchor_id)}`.
     """
     labels: dict[str, tuple[str, str]] = {}
     for entry in entries:
-        qmd_rel = f"{entry.docname}.qmd"
+        md_rel = f"{entry.docname}.md"
+        labels[entry.docname] = (md_rel, "")
         files = [entry.path] + entry.includes
         for f in files:
             for line in f.read_text(encoding="utf-8").splitlines():
                 m = _LABEL_RE.match(line.strip())
                 if m:
                     lbl = m.group(1)
-                    labels[lbl] = (qmd_rel, lbl)
+                    labels[lbl] = (md_rel, lbl)
     return labels

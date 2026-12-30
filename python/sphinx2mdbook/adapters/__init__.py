@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sphinx2quarto.adapter import DefaultAdapter, SphinxAdapter
-from sphinx2quarto.config import SphinxConfig
+from sphinx2mdbook.adapter import DefaultAdapter, SphinxAdapter
+from sphinx2mdbook.config import SphinxConfig
 
 _BOOK_ADAPTERS: list[SphinxAdapter] = []
 _DEFAULT_ADAPTER = DefaultAdapter()

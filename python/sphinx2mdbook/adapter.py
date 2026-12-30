@@ -1,12 +1,12 @@
-"""Pluggable adapter interface for book-specific Sphinx -> Quarto transformations."""
+"""Pluggable adapter interface for book-specific Sphinx -> mdBook transformations."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Protocol
 
-from sphinx2quarto.config import SphinxConfig
-from sphinx2quarto.toctree import TocEntry
+from sphinx2mdbook.config import SphinxConfig
+from sphinx2mdbook.toctree import TocEntry
 
 
 class SphinxAdapter(Protocol):

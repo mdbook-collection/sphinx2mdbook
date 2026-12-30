@@ -1,20 +1,23 @@
-# sphinx2quarto
+# sphinx2mdbook
 
-Convert **Sphinx** (`conf.py` + `index.rst` + `.. toctree::` + `*.rst` / `*.inc`) projects into standard **Quarto Book** (`_quarto.yml` + `.qmd` chapters with `{{< include >}}` sections).
+Convert a Sphinx reStructuredText source directory into an mdBook project.
+Use Python 3.11+, a recent Pandoc on `PATH` (tested with 3.15) and mdBook.
 
-## Features
-
-- **AST-based `conf.py` Parsing**: Safely extracts `project`, `author`, `copyright`, `highlight_language`, and `source_suffix` without executing arbitrary code.
-- **Pandoc-powered RST Conversion**: Uses Quarto's bundled Pandoc to convert reStructuredText into clean Markdown, while stripping `::: index` blocks, resolving `:ref:` / `:numref:` cross-references, and normalizing math & callouts.
-- **Chapter + Per-Section `{{< include >}}` Granularity**: Preserves clean `1..N` chapter numbering in `_quarto.yml` while storing `.. include::` subsections as `_<section>.qmd` files.
-- **Decoupled Adapter Layer**: Clean `SphinxAdapter` interface for optional book-specific post-processing.
-
-## Usage
-
-```bash
-PYTHONPATH=sphinx2quarto/python python3 -m sphinx2quarto.cli convert <sphinx-source-dir> -o <output-dir>
+```sh
+PYTHONPATH=python python3 -m sphinx2mdbook.cli convert /path/to/source -o out
+mdbook build out
+python3 -m unittest discover -s tests
 ```
 
-## License
+The source directory must contain `conf.py` and an index with a toctree.
+The converter reads literal metadata without executing the configuration.
+Use `--title` and `--language` to override it.
 
-This project is licensed under the **Apache License 2.0** (`Apache-2.0`). See [LICENSE](LICENSE) for the full license text.
+Visible toctree entries become chapters in `src/SUMMARY.md`. Top-level
+`.. include::` directives become mdBook includes at their original positions.
+Pandoc parses RST, and the converter adapts references, math, images and code
+for CommonMark. Local code excerpts support `start-after` and `end-before`.
+Use trusted source trees. Literal includes may read sibling files, as in the
+Mathematics in Lean repositories.
+
+Licensed under [Apache 2.0](LICENSE).

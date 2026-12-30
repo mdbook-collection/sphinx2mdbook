@@ -13,6 +13,7 @@ class SphinxConfig:
     authors: list[str] = field(default_factory=list)
     copyright_notice: str | None = None
     highlight_language: str = "text"
+    language: str = "en"
     source_suffix: str = ".rst"
 
 
@@ -45,6 +46,7 @@ def load_sphinx_config(source_dir: Path) -> SphinxConfig:
 
     return SphinxConfig(
         title=title,
+        language=values.get("language", "en").replace("_", "-"),
         authors=authors,
         copyright_notice=copyright_notice,
         highlight_language=highlight_language,
