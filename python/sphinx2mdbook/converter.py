@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sphinx2mdbook.adapters import resolve_adapter
 from sphinx2mdbook.config import load_sphinx_config
+from sphinx2mdbook.pages import split, write_pages
 from sphinx2mdbook.rst import find_pandoc, rst_to_md
 from sphinx2mdbook.toctree import collect_labels, parse_toctree_entries
 
@@ -17,7 +18,9 @@ def _without_toctrees(text: str) -> str:
 
 
 def convert_sphinx(source_dir: Path, output_dir: Path, *, language: str | None = None,
-                   title: str | None = None) -> None:
+                   title: str | None = None, depth: int = 2) -> None:
+    if depth < 1:
+        raise ValueError("Depth must be positive")
     source_dir = source_dir.resolve()
     config = load_sphinx_config(source_dir)
     adapter = resolve_adapter(config, source_dir)
@@ -38,16 +41,11 @@ def convert_sphinx(source_dir: Path, output_dir: Path, *, language: str | None =
         intro = f"# {book_title}\n\n{intro}"
     elif title:
         intro = re.sub(r"^# [^\n]+", lambda _: f"# {title}", intro)
-    (src / "index.md").write_text(intro, encoding="utf-8")
-    def label(value: str) -> str:
-        return value.replace("\n", " ").replace("[", r"\[").replace("]", r"\]")
-
-    summary = ["# Summary", "", f"[{label(book_title)}](index.md)", ""]
+    pages = split("index.md", book_title, intro, 1)
+    parts_by_doc = {f"{e.docname}.md": e.part for e in entries if e.part}
 
     for entry in entries:
         chapter = f"{entry.docname}.md"
-        target = src / chapter
-        target.parent.mkdir(parents=True, exist_ok=True)
         parts = re.split(r"(?m)^\.\.[ \t]+include::[ \t]+.+$", entry.path.read_text(encoding="utf-8"))
         chunks = [render(entry.path, chapter, parts[0])]
         for inc, after in zip(entry.includes, parts[1:], strict=True):
@@ -55,12 +53,11 @@ def convert_sphinx(source_dir: Path, output_dir: Path, *, language: str | None =
             chunks.append(render(entry.path, chapter, after))
 
         body = adapter.transform_chapter("\n\n".join(c.strip() for c in chunks if c.strip()) + "\n", entry)
-        target.write_text(body, encoding="utf-8")
         heading = re.search(r"(?m)^# (.+?)(?: \{#[^}]+\})?$", body)
         name = entry.title or (heading[1] if heading else entry.docname)
-        summary.append(f"- [{label(name)}]({chapter})")
+        pages.extend(split(chapter, name, body, depth))
 
-    (src / "SUMMARY.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
+    write_pages(src, pages, parts_by_doc)
     settings = {
         "title": book_title,
         "authors": config.authors,

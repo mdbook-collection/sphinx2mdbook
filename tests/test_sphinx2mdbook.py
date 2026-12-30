@@ -43,7 +43,7 @@ class TestSphinx2MdBook(unittest.TestCase):
             self.assertEqual(len(entries[0].includes), 1)
 
             out_dir = root / "out"
-            convert_sphinx(src, out_dir)
+            convert_sphinx(src, out_dir, depth=1)
 
             book = tomllib.loads((out_dir / "book.toml").read_text())["book"]
             self.assertEqual(book["authors"], ["Alice", "Bob"])
@@ -60,6 +60,28 @@ class TestSphinx2MdBook(unittest.TestCase):
             self.assertIn('id="chap_one"', html)
             self.assertIn('href="C01.html#chap_one"', html)
             self.assertIn("#check Nat", html)
+
+    def test_split_headings_and_forward_refs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "source"
+            src.mkdir()
+            (src / "conf.py").write_text('project = "Sample"\n')
+            (src / "index.rst").write_text(".. toctree::\n   :caption: Foundations\n\n   one\n   two\n")
+            (src / "one.rst").write_text(
+                "First\n=====\n\nSee :ref:`later`.\n\n"
+                "Start\n-----\n\nBody.\n\nMore\n~~~~\n\n.. code-block:: text\n\n   ## Example\n"
+            )
+            (src / "two.rst").write_text("Two\n===\n\n.. _later:\n\nSecond\n------\n\nSee :doc:`one`.\n")
+            convert_sphinx(src, root / "out", depth=3)
+            dest = root / "out/src"
+            summary = (dest / "SUMMARY.md").read_text()
+            self.assertIn("# Foundations", summary)
+            self.assertIn("    - [More](one/start/more.md)", summary)
+            self.assertIn("[later](../two/later.md#later)", (dest / "one/index.md").read_text())
+            self.assertIn("## Example", (dest / "one/start/more.md").read_text())
+            self.assertIn("[one](../one/index.md)", (dest / "two/later.md").read_text())
+            subprocess.run(["mdbook", "build", str(dest.parent)], check=True)
 
     def test_nested_chapter_with_figures_and_literal_code(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,13 +104,13 @@ class TestSphinx2MdBook(unittest.TestCase):
             (src / "example.lean").write_text("START\n#check Bool\nEND")
             convert_sphinx(src, root / "out")
             dest = root / "out" / "src"
-            self.assertIn("[第一章](part/one.md)", (dest / "SUMMARY.md").read_text())
-            chapter = (dest / "part/one.md").read_text()
-            self.assertLess(chapter.index("## Intro"), chapter.index("After"))
-            section = chapter
-            self.assertIn("[第二章](../two.md#target)", section)
+            self.assertIn("[第一章](part/one/index.md)", (dest / "SUMMARY.md").read_text())
+            self.assertIn("  - [Intro](part/one/intro.md)", (dest / "SUMMARY.md").read_text())
+            section = (dest / "part/one/intro.md").read_text()
+            self.assertLess(section.index("# Intro"), section.index("After"))
+            self.assertIn("[第二章](../../two.md#target)", section)
             self.assertIn(r"\\(x\_1\\)", section)
-            self.assertIn("../figures/graph.png", section)
+            self.assertIn("../../figures/graph.png", section)
             self.assertIn("```lean\n#check Bool", section)
             self.assertNotIn("START", section)
 

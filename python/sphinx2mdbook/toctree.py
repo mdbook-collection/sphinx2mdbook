@@ -18,6 +18,7 @@ class TocEntry:
     path: Path
     title: str | None = None
     includes: list[Path] = field(default_factory=list)
+    part: str | None = None
 
 
 def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntry]:
@@ -29,6 +30,7 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
     in_toctree = False
     is_hidden = False
     toctree_indent = 0
+    caption = None
 
     for line in lines:
         stripped = line.strip()
@@ -36,6 +38,7 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
             if _TOCTREE_RE.match(stripped):
                 in_toctree = True
                 is_hidden = False
+                caption = None
                 toctree_indent = len(line) - len(line.lstrip())
             continue
 
@@ -48,11 +51,14 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
             if _TOCTREE_RE.match(stripped):
                 in_toctree = True
                 is_hidden = False
+                caption = None
                 toctree_indent = cur_indent
             continue
 
         m_opt = _OPTION_RE.match(line)
         if m_opt:
+            if m_opt.group(1) == "caption":
+                caption = m_opt[2].strip()
             if m_opt.group(1) == "hidden":
                 is_hidden = True
             continue
@@ -75,7 +81,8 @@ def parse_toctree_entries(index_rst: Path, suffix: str = ".rst") -> list[TocEntr
         if doc_path.is_file():
             seen.add(docname)
             includes = extract_includes(doc_path, index_rst.parent)
-            entries.append(TocEntry(docname=docname, path=doc_path, title=title, includes=includes))
+            entries.append(TocEntry(docname=docname, path=doc_path, title=title, includes=includes, part=caption))
+            caption = None
 
     return entries
 
