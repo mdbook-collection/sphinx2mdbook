@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 from pathlib import Path
 
 from sphinx2mdbook.adapters import resolve_adapter
@@ -28,9 +27,6 @@ def convert_sphinx(source_dir: Path, output_dir: Path, *, language: str | None =
     labels = collect_labels(entries)
     src = output_dir / "src"
     src.mkdir(parents=True, exist_ok=True)
-    for folder in ("figures", "images", "_images", "_static"):
-        if (source_dir / folder).is_dir():
-            shutil.copytree(source_dir / folder, src / folder, dirs_exist_ok=True)
 
     def render(path: Path, current: str, text: str, level: int = 1) -> str:
         return rst_to_md(text, current, labels, pandoc, source_dir, path,
@@ -52,23 +48,10 @@ def convert_sphinx(source_dir: Path, output_dir: Path, *, language: str | None =
         chapter = f"{entry.docname}.md"
         target = src / chapter
         target.parent.mkdir(parents=True, exist_ok=True)
-        # mdBook resolves include paths relative to the chapter. Links inside a
-        # fragment are resolved relative to that same chapter after expansion.
         parts = re.split(r"(?m)^\.\.[ \t]+include::[ \t]+.+$", entry.path.read_text(encoding="utf-8"))
         chunks = [render(entry.path, chapter, parts[0])]
-        fragments = set()
         for inc, after in zip(entry.includes, parts[1:], strict=True):
-            name = inc.stem
-            suffix = 2
-            while name.casefold() in fragments:
-                name = f"{inc.stem}-{suffix}"
-                suffix += 1
-            fragments.add(name.casefold())
-            fragment = target.with_suffix("") / f"_{name}.md"
-            fragment.parent.mkdir(parents=True, exist_ok=True)
-            fragment.write_text(render(inc, chapter, inc.read_text(encoding="utf-8"), 2),
-                                encoding="utf-8")
-            chunks.append("{{#include " + fragment.relative_to(target.parent).as_posix() + "}}")
+            chunks.append(render(inc, chapter, inc.read_text(encoding="utf-8"), 2))
             chunks.append(render(entry.path, chapter, after))
 
         body = adapter.transform_chapter("\n\n".join(c.strip() for c in chunks if c.strip()) + "\n", entry)

@@ -5,7 +5,7 @@ Use Python 3.11+, a recent Pandoc on `PATH` (tested with 3.15) and mdBook.
 
 ```sh
 PYTHONPATH=python python3 -m sphinx2mdbook.cli convert /path/to/source -o out
-mdbook build out
+mdbook build out --dest-dir "$(mktemp -d)"
 python3 -m unittest discover -s tests
 ```
 
@@ -14,7 +14,7 @@ The converter reads literal metadata without executing the configuration.
 Use `--title` and `--language` to override it.
 
 Visible toctree entries become chapters in `src/SUMMARY.md`. Top-level
-`.. include::` directives become mdBook includes at their original positions.
+`.. include::` directives are expanded in place, keeping each chapter in one file.
 Pandoc parses RST, and the converter adapts references, math, images and code
 for CommonMark. Local code excerpts support `start-after` and `end-before`.
 Use trusted source trees. Literal includes may read sibling files, as in the

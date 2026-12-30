@@ -49,8 +49,8 @@ class TestSphinx2MdBook(unittest.TestCase):
             self.assertEqual(book["authors"], ["Alice", "Bob"])
             src = out_dir / book["src"]
             self.assertIn("- [Chapter One](C01.md)", (src / "SUMMARY.md").read_text())
-            self.assertIn("{{#include C01/_S01.md}}", (src / "C01.md").read_text())
-            sec_text = (src / "C01" / "_S01.md").read_text()
+            self.assertFalse((src / "C01").exists())
+            sec_text = (src / "C01.md").read_text()
             self.assertIn("## Section One", sec_text)
             self.assertNotIn("::: index", sec_text)
             self.assertIn("[chap one](C01.md#chap_one)", sec_text)
@@ -84,8 +84,8 @@ class TestSphinx2MdBook(unittest.TestCase):
             dest = root / "out" / "src"
             self.assertIn("[第一章](part/one.md)", (dest / "SUMMARY.md").read_text())
             chapter = (dest / "part/one.md").read_text()
-            self.assertLess(chapter.index("{{#include one/_intro.md}}"), chapter.index("After"))
-            section = (dest / "part/one/_intro.md").read_text()
+            self.assertLess(chapter.index("## Intro"), chapter.index("After"))
+            section = chapter
             self.assertIn("[第二章](../two.md#target)", section)
             self.assertIn(r"\\(x\_1\\)", section)
             self.assertIn("../figures/graph.png", section)
